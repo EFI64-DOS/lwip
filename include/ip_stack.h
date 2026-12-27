@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#pragma once
+#include <stdint.h>
+
+/* One cooperative caller. Addresses use host integer order. */
+int IpDhcp(unsigned adapter);
+int IpStatic(unsigned adapter, uint32_t local, uint32_t gateway);
+int IpResolve(const char *host, uint32_t *address);
+void IpPoll(void);
+void IpStop(void);
+void IpCommand(const char *name);

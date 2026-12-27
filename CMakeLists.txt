@@ -1,0 +1,19 @@
+prepare_source(lwIP lwip-tcpip/lwip af676ca4fc19cdd4f2950a0ec3c8c2828ee7ef75 src/core/init.c)
+
+# Keep the upstream source tree read-only. Build the NO_SYS IPv4 core only.
+set(core upstream/src/core)
+add_library(efi64dos_lwip OBJECT
+    src/port.c
+    ${core}/init.c ${core}/def.c ${core}/dns.c ${core}/inet_chksum.c
+    ${core}/ip.c ${core}/mem.c ${core}/memp.c ${core}/netif.c
+    ${core}/pbuf.c ${core}/raw.c ${core}/stats.c ${core}/sys.c
+    ${core}/tcp.c ${core}/tcp_in.c ${core}/tcp_out.c
+    ${core}/timeouts.c ${core}/udp.c
+    ${core}/ipv4/acd.c ${core}/ipv4/dhcp.c ${core}/ipv4/etharp.c
+    ${core}/ipv4/icmp.c ${core}/ipv4/ip4.c ${core}/ipv4/ip4_addr.c
+    upstream/src/netif/ethernet.c)
+target_link_libraries(efi64dos_lwip PRIVATE kernel_platform)
+target_include_directories(efi64dos_lwip PUBLIC include upstream/src/include PRIVATE ../net/include)
+target_compile_options(efi64dos_lwip PRIVATE -O2)
+target_compile_definitions(efi64dos_lwip PRIVATE ${NEWLIB_CLOCK_FEATURES})
+target_link_libraries(KERNEL.EXE PRIVATE efi64dos_lwip)
