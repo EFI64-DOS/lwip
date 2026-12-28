@@ -203,6 +203,17 @@ static void showLease(void) {
     printf(" DNS %s\n", ipaddr_ntoa(dns_getserver(0)));
 }
 
+int IpActive(void) { return active ? (int)selected : -1; }
+
+int IpStartDhcp(unsigned adapter) {
+    int rc=acquireLease(adapter,0);
+    return rc==-ETIMEDOUT ? 0 : rc;
+}
+
+uint32_t IpAddress(unsigned adapter) {
+    return active && adapter==selected ? lwip_ntohl(netif_ip4_addr(&iface)->addr) : 0;
+}
+
 void IpBoot(void) {
     // Start discovery now. The input loops keep polling through lwIP's
     // conflict probes. Only consumers requiring an address wait for it.
