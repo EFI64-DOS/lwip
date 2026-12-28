@@ -41,5 +41,5 @@ IPv4 ARP, ICMP, DHCP, DNS, TCP and UDP are enabled. The port omits IPv6,
 fragment reassembly, sockets and userland networking. The protocol ID
 generator is unsuitable for cryptographic use.
 
-The EFI64-DOS port uses [GPL-2.0-only](LICENSE). See [COPYING](COPYING)
+The EFI64-DOS port uses [GPL-2.0-only OR GPL-3.0-or-later](LICENSE). See [COPYING](COPYING)
 for the upstream license and retain it with binary distributions.
