@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 /* One cooperative caller. Addresses use host integer order. */
+void IpBoot(void);
 int IpDhcp(unsigned adapter);
 int IpStatic(unsigned adapter, uint32_t local, uint32_t gateway);
 int IpResolve(const char *host, uint32_t *address);

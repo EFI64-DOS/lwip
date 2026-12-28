@@ -3,6 +3,7 @@
 #include "net.h"
 #include "lwip/init.h"
 #include "lwip/dhcp.h"
+#include "lwip/prot/dhcp.h"
 #include "lwip/dns.h"
 #include "lwip/etharp.h"
 #include "lwip/timeouts.h"
@@ -140,7 +141,7 @@ int IpStatic(unsigned adapter, uint32_t local, uint32_t gateway) {
     return start(adapter, local, gateway);
 }
 
-int IpDhcp(unsigned adapter) {
+static int acquireLease(unsigned adapter, u32_t timeoutMs) {
     if (!dynamic || selected != adapter) {
         int rc = start(adapter, 0, 0);
         if (rc) return rc;
@@ -155,9 +156,14 @@ int IpDhcp(unsigned adapter) {
         IpPoll();
         if (netif_is_link_up(&iface) && dhcp_supplied_address(&iface)) return 0;
         usleep(1000);
-    } while (sys_now() - startMs < 15000);
-    IpStop();
+    } while (sys_now() - startMs < timeoutMs);
     return -ETIMEDOUT;
+}
+
+int IpDhcp(unsigned adapter) {
+    int rc = acquireLease(adapter, 15000);
+    if (rc == -ETIMEDOUT) IpStop();
+    return rc;
 }
 
 /* The lwIP DNS callback may outlive a synchronous wait. Never pass a stack
@@ -189,6 +195,26 @@ int IpResolve(const char *host, uint32_t *address) {
     return 0;
 }
 
+static void showLease(void) {
+    printf("net0 %s", ip4addr_ntoa(netif_ip4_addr(&iface)));
+    printf(" mask %s", ip4addr_ntoa(netif_ip4_netmask(&iface)));
+    printf(" gateway %s", ip4addr_ntoa(netif_ip4_gw(&iface)));
+    printf(" DNS %s\n", ipaddr_ntoa(dns_getserver(0)));
+}
+
+void IpBoot(void) {
+    /* Allow conflict detection before AUTOEXEC. On slow networks the shell's
+     * IpPoll loop continues the same transaction while waiting for input. */
+    int rc = acquireLease(0, 2000);
+    /* A server replied. Finish lwIP's ARP probes and announcements before
+     * using the offered address, without delaying an offline boot. */
+    if (rc == -ETIMEDOUT && netif_dhcp_data(&iface)->state == DHCP_STATE_CHECKING)
+        rc = acquireLease(0, 10000);
+    if (!rc) showLease();
+    else if (rc == -ETIMEDOUT) printf("DHCP pending on net0. Continuing startup.\n");
+    else if (rc != -ENODEV) printf("DHCP startup failed (%d). Continuing offline.\n", rc);
+}
+
 void IpCommand(const char *name) {
     int rc = IpDhcp(0);
     if (rc) {
@@ -205,8 +231,5 @@ void IpCommand(const char *name) {
         }
         return;
     }
-    printf("net0 %s", ip4addr_ntoa(netif_ip4_addr(&iface)));
-    printf(" mask %s", ip4addr_ntoa(netif_ip4_netmask(&iface)));
-    printf(" gateway %s", ip4addr_ntoa(netif_ip4_gw(&iface)));
-    printf(" DNS %s\n", ipaddr_ntoa(dns_getserver(0)));
+    showLease();
 }

@@ -11,8 +11,11 @@ that checkout.
 
 Use a supported NIC with access to DHCP, DNS and UDP port 123. In QEMU add
 `-nic user,model=e1000` or `-nic user,model=rtl8139` to the boot command.
-Run `ntp pool.ntp.org` from the prompt or AUTOEXEC.BAT. The first call may
-take several seconds while lwIP checks the lease for address conflicts.
+The kernel calls `IpBoot()` before AUTOEXEC.BAT to start DHCP on net0.
+It waits up to two seconds for a response and allows up to ten more seconds
+for address conflict checks if a lease is being checked. Pending requests
+continue through `IpPoll()` at the prompt. Run `ntp pool.ntp.org` from the
+prompt or AUTOEXEC.BAT to use the lease for time synchronization.
 
 - `dhcp` acquires or reuses a lease and prints the address, mask, router and DNS.
 - `dns pool.ntp.org` resolves an IPv4 address using the DHCP resolver.
