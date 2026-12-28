@@ -12,9 +12,8 @@ that checkout.
 Use a supported NIC with access to DHCP, DNS and UDP port 123. In QEMU add
 `-nic user,model=e1000` or `-nic user,model=rtl8139` to the boot command.
 The kernel calls `IpBoot()` before AUTOEXEC.BAT to start DHCP on net0.
-It waits up to two seconds for a response and allows up to ten more seconds
-for address conflict checks if a lease is being checked. Pending requests
-continue through `IpPoll()` at the prompt. Run `ntp pool.ntp.org` from the
+It returns after starting discovery. The shell and Setup service pending
+requests and address conflict checks through `IpPoll()` while awaiting input. Run `ntp pool.ntp.org` from the
 prompt or AUTOEXEC.BAT to use the lease for time synchronization.
 
 - `dhcp` acquires or reuses a lease and prints the address, mask, router and DNS.

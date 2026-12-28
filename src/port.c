@@ -155,6 +155,7 @@ static int acquireLease(unsigned adapter, u32_t timeoutMs) {
     do {
         IpPoll();
         if (netif_is_link_up(&iface) && dhcp_supplied_address(&iface)) return 0;
+        if (!timeoutMs) break;
         usleep(1000);
     } while (sys_now() - startMs < timeoutMs);
     return -ETIMEDOUT;
@@ -203,13 +204,10 @@ static void showLease(void) {
 }
 
 void IpBoot(void) {
-    /* Allow conflict detection before AUTOEXEC. On slow networks the shell's
-     * IpPoll loop continues the same transaction while waiting for input. */
-    int rc = acquireLease(0, 2000);
-    /* A server replied. Finish lwIP's ARP probes and announcements before
-     * using the offered address, without delaying an offline boot. */
-    if (rc == -ETIMEDOUT && netif_dhcp_data(&iface)->state == DHCP_STATE_CHECKING)
-        rc = acquireLease(0, 10000);
+    // Start discovery now. The input loops keep polling through lwIP's
+    // conflict probes. Only consumers requiring an address wait for it.
+    printf("Initializing network and starting DHCP...\n");
+    int rc = acquireLease(0, 0);
     if (!rc) showLease();
     else if (rc == -ETIMEDOUT) printf("DHCP pending on net0. Continuing startup.\n");
     else if (rc != -ENODEV) printf("DHCP startup failed (%d). Continuing offline.\n", rc);
