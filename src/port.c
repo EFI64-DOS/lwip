@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-or-later
 #include "ip_stack.h"
 #include "net.h"
+#include "fs.h"
 #include "lwip/init.h"
 #include "lwip/dhcp.h"
 #include "lwip/prot/dhcp.h"
@@ -9,6 +10,7 @@
 #include "lwip/timeouts.h"
 #include "netif/ethernet.h"
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -62,8 +64,17 @@ static err_t setup(struct netif *n) {
     return ERR_OK;
 }
 
+void IpEnsure(void) {
+    if (!initialized) {
+        lwip_init();
+        initialized=1;
+    }
+}
+
 void IpPoll(void) {
-    if (!active) return;
+    if (!initialized) return;
+    netif_poll_all();
+    if (!active) { sys_check_timeouts(); return; }
     NetPoll();
     const NetInfo *info = NetGetInfo(selected);
     if (!info) return;
@@ -118,10 +129,7 @@ void IpStop(void) {
 static int start(unsigned adapter, uint32_t local, uint32_t gateway) {
     if (adapter >= NetInit()) return -ENODEV;
     IpStop();
-    if (!initialized) {
-        lwip_init();
-        initialized = 1;
-    }
+    IpEnsure();
     selected = adapter;
     NetPoll();
     memset(&iface, 0, sizeof(iface));
@@ -196,11 +204,16 @@ int IpResolve(const char *host, uint32_t *address) {
     return 0;
 }
 
-static void showLease(void) {
-    printf("net0 %s", ip4addr_ntoa(netif_ip4_addr(&iface)));
-    printf(" mask %s", ip4addr_ntoa(netif_ip4_netmask(&iface)));
-    printf(" gateway %s", ip4addr_ntoa(netif_ip4_gw(&iface)));
-    printf(" DNS %s\n", ipaddr_ntoa(dns_getserver(0)));
+static void showLease(int boot) {
+    // The non-reentrant address formatters share a static buffer.
+    char ip[16], mask[16], gateway[16], dns[16];
+    ip4addr_ntoa_r(netif_ip4_addr(&iface), ip, sizeof ip);
+    ip4addr_ntoa_r(netif_ip4_netmask(&iface), mask, sizeof mask);
+    ip4addr_ntoa_r(netif_ip4_gw(&iface), gateway, sizeof gateway);
+    ipaddr_ntoa_r(dns_getserver(0), dns, sizeof dns);
+    const char *format="net0 %s mask %s gateway %s DNS %s\n";
+    if (boot) FsSerialPrintf(format, ip, mask, gateway, dns);
+    else printf(format, ip, mask, gateway, dns);
 }
 
 int IpActive(void) { return active ? (int)selected : -1; }
@@ -217,10 +230,10 @@ uint32_t IpAddress(unsigned adapter) {
 void IpBoot(void) {
     // Start discovery now. The input loops keep polling through lwIP's
     // conflict probes. Only consumers requiring an address wait for it.
-    printf("Initializing network and starting DHCP...\n");
+    FsSerialPrintf("Initializing network and starting DHCP...\n");
     int rc = acquireLease(0, 0);
-    if (!rc) showLease();
-    else if (rc == -ETIMEDOUT) printf("DHCP pending on net0. Continuing startup.\n");
+    if (!rc) showLease(1);
+    else if (rc == -ETIMEDOUT) FsSerialPrintf("DHCP pending on net0. Continuing startup.\n");
     else if (rc != -ENODEV) printf("DHCP startup failed (%d). Continuing offline.\n", rc);
 }
 
@@ -240,5 +253,10 @@ void IpCommand(const char *name) {
         }
         return;
     }
-    showLease();
+    showLease(0);
+}
+
+int IpReady(void) {
+    return active && netif_is_link_up(&iface) && IpAddress(selected) &&
+           (!dynamic || dhcp_supplied_address(&iface));
 }
