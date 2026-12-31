@@ -10,7 +10,11 @@
 #define MEMP_NUM_UDP_PCB 16
 #define MEMP_NUM_TCP_SEG 64
 #define IP_SOF_BROADCAST 1
-#define LWIP_IPV6 0
+#define LWIP_IPV6 1
+// The 64-bit fragment chain pointer cannot fit in the wire header.
+#define IPV6_FRAG_COPYHEADER 1
+#define LWIP_IPV6_AUTOCONFIG 1
+#define LWIP_IPV6_MLD 1
 #define LWIP_ETHERNET 1
 #define LWIP_ARP 1
 #define ARP_QUEUEING 1
@@ -28,6 +32,8 @@
 #define LWIP_STATS 0
 #define MEM_ALIGNMENT 8
 #define MEM_SIZE (64 * 1024)
+#ifndef PBUF_POOL_SIZE
 #define PBUF_POOL_SIZE 16
+#endif
 #define IP_REASSEMBLY 0
 #define IP_FRAG 0

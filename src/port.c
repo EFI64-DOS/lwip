@@ -14,6 +14,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "lwip/ethip6.h"
 static struct netif iface;
 static unsigned selected;
 static int initialized, active, dynamic;
@@ -57,7 +58,8 @@ static err_t setup(struct netif *n) {
     n->mtu = 1500;
     n->hwaddr_len = 6;
     memcpy(n->hwaddr, info->mac, 6);
-    n->flags = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP | NETIF_FLAG_ETHERNET;
+    n->output_ip6 = ethip6_output;
+    n->flags = NETIF_FLAG_MLD6 | NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP | NETIF_FLAG_ETHERNET;
     if (info->link) n->flags |= NETIF_FLAG_LINK_UP;
     n->output = etharp_output;
     n->linkoutput = transmit;
@@ -96,7 +98,7 @@ void IpPoll(void) {
  * still queued behind an outstanding ARP request. Keep shutdown bounded. */
 static void prepareRelease(void) {
     if (!netif_is_link_up(&iface) || !dhcp_supplied_address(&iface)) return;
-    ip4_addr_t hop = netif_dhcp_data(&iface)->server_ip_addr;
+    ip4_addr_t hop = *ip_2_ip4(&netif_dhcp_data(&iface)->server_ip_addr);
     if (!ip4_addr_net_eq(&hop, netif_ip4_addr(&iface), netif_ip4_netmask(&iface)))
         hop = *netif_ip4_gw(&iface);
     struct eth_addr *mac;
@@ -140,6 +142,8 @@ static int start(unsigned adapter, uint32_t local, uint32_t gateway) {
     if (!netif_add(&iface, &ip, &mask, &gw, NULL, setup, ethernet_input))
         return -ENOMEM;
     netif_set_default(&iface);
+    netif_create_ip6_linklocal_address(&iface,1);
+    netif_set_ip6_autoconfig_enabled(&iface,1);
     netif_set_up(&iface);
     active = 1;
     return 0;
@@ -200,7 +204,7 @@ int IpResolve(const char *host, uint32_t *address) {
         }
         if (lookupStatus) return lookupStatus;
     } else if (rc != ERR_OK) return -ENOENT;
-    *address = lwip_ntohl(ip4_addr_get_u32(&lookupAddress));
+    *address = lwip_ntohl(ip4_addr_get_u32(ip_2_ip4(&lookupAddress)));
     return 0;
 }
 

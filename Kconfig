@@ -1,0 +1,4 @@
+config LWIP_POOL
+    int "lwIP packet pool (buffers)"
+    range 16 128
+    default 16

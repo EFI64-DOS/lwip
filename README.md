@@ -1,6 +1,6 @@
 # lwIP for EFI64-DOS
 
-This component links the lwIP IPv4 core into the kernel. Keep it next to
+This component links the lwIP dual-stack core into the kernel. Keep it next to
 `system/`, `kernel/` and `net/`. The combined build fetches the pinned
 [lwIP source](https://github.com/lwip-tcpip/lwip/tree/af676ca4fc19cdd4f2950a0ec3c8c2828ee7ef75)
 into the ignored `upstream/` directory if missing. The port uses the upstream
@@ -34,11 +34,13 @@ to drain RX frames, process timeouts and service DHCP renewal. The shell
 does this while awaiting input. A long-running application that does not
 poll can delay timers. Never call the synchronous helpers from an interrupt
 or a lwIP callback. Stop the stack with `IpStop()` before handing its NIC to
-a raw Ethernet consumer or shutting it down. Only one IPv4 interface is
+a raw Ethernet consumer or shutting it down. Only one Ethernet interface is
 active at a time. Manual NTP configuration replaces a DHCP lease.
 
-IPv4 ARP, ICMP, DHCP, DNS, TCP and UDP are enabled. The port omits IPv6,
-fragment reassembly, sockets and userland networking. The protocol ID
+The interface supports IPv4 DHCP, IPv6 link-local addressing, SLAAC,
+neighbor discovery, multicast listener discovery, TCP and UDP. Linux ELF
+sockets use the kernel adapter over lwIP's raw API. The native resolver
+and DHCP command still return IPv4 addresses. The protocol ID
 generator is unsuitable for cryptographic use.
 
 The EFI64-DOS port uses [GPL-2.0-only OR GPL-3.0-or-later](LICENSE). See [COPYING](COPYING)
